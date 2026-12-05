@@ -1,6 +1,7 @@
 // Vergil's Summoned Swords: SKSE port of the Papyrus mod (Nexus 99230).
 
 #include "input.h"
+#include "judge.h"
 #include "menu.h"
 #include "settings.h"
 #include "swords.h"
@@ -28,6 +29,7 @@ namespace
 		case SKSE::MessagingInterface::kNewGame:  // drop the old game's state; the damage depends on the player's skills
 			Input::Reset();
 			Swords::Reset();
+			Judge::Register();
 			Settings::Apply();
 			break;
 		default:

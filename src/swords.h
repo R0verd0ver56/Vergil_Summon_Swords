@@ -18,5 +18,6 @@ namespace Swords
 	void Spawn(Kind a_kind);  // Fire pressed: pays magicka, places the swords; they hover until Release()
 	void Release();           // Fire released: every hovering volley fires after its delay
 	bool Storm();             // Storm Blades on the lock-on target (pays its cost); false: no target / forms missing
+	bool JudgeCut();          // Yamato's PIE.$judge: fires a Trick Up sword at the lock-on target (main thread); false: not fired
 	void SpiralPress();       // charged Mirage input: orbiting swords after a short hold; while they orbit: the finish
 }

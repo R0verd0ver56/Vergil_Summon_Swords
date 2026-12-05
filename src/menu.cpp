@@ -90,6 +90,14 @@ namespace Menu
 			Slider("Unlimited Blade Works max", s_edit.mirageBladesMaxNumber, 1, 200, "Max number of swords while charging Blade Works.");
 			Check("Blade Works: all swords at once", s_edit.bladeWorksInstant, "Off: one row of swords after another while you hold (each row needs the magicka for all its swords).");
 
+			SeparatorText("Judgement Cut (Yamato)");
+			Check("Trick Up sword on Judgement Cut", s_edit.judgeCut,
+				"Yamato's Judgement Cut (animation event PIE.$judge) fires a Trick Up sword at the lock-on target and dashes you to where it hits.\nTurn off the $judge line of the Yamato JudgeCut ini, or the old sword fires as well.");
+			Check("Require lock-on", s_edit.judgeRequireLockOn, "Off: without a lock-on the sword flies straight ahead and you dash to where it sticks.");
+			Check("No magicka cost", s_edit.judgeFree, "The sword and the dash cost nothing.");
+			Check("Follow the target upward", s_edit.judgeFollow, "After arriving, keep following a target that the swords launched upward (Air Lock).");
+			Slider("Follow time (s)", s_edit.judgeFollowTime, 0.0f, 2.0f, "%.2f", "How long to keep following the target after arriving.");
+
 			Separator();
 			if (Button("Save to INI")) {
 				Settings::Set(s_edit);

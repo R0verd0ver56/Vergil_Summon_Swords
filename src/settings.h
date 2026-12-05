@@ -83,6 +83,13 @@ namespace Settings
 		bool  rainBladesInstant = true;          // false: one by one while held
 		bool  bladeWorksInstant = false;         // false: row by row while held
 
+		// [JudgeCut] Yamato's Judgement Cut (animation event PIE.$judge) fires a Trick Up sword at the lock-on target
+		bool  judgeCut = true;
+		bool  judgeRequireLockOn = false;  // false: without a lock-on the sword flies straight ahead (to where it sticks)
+		bool  judgeFree = true;            // no magicka cost for the sword and the dash
+		bool  judgeFollow = true;          // after arriving, keep following a target the swords launched upward (Air Lock)
+		float judgeFollowTime = 0.8f;      // seconds
+
 		// [Input]
 		int   fireKey = 34;        // G
 		int   fireButton = 278;    // gamepad X

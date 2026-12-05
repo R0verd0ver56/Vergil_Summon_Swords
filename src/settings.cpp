@@ -236,6 +236,13 @@ namespace Settings
 		flag("RainBladesInstant", v.rainBladesInstant);
 		flag("BladeWorksInstant", v.bladeWorksInstant);
 
+		sec = "judgecut";
+		flag("Enabled", v.judgeCut);
+		flag("RequireLockOn", v.judgeRequireLockOn);
+		flag("FreeCost", v.judgeFree);
+		flag("FollowTarget", v.judgeFollow);
+		num("FollowTime", v.judgeFollowTime);
+
 		sec = "input";
 		num("FireKey", v.fireKey);
 		num("FireButton", v.fireButton);
@@ -295,6 +302,17 @@ namespace Settings
 		  << "; true: all swords appear at once; false: Heavy Rain one by one, Blade Works row by row (release early to cancel)\n"
 		  << "RainBladesInstant=" << b(v.rainBladesInstant) << "\n"
 		  << "BladeWorksInstant=" << b(v.bladeWorksInstant) << "\n\n"
+		  << "[JudgeCut]\n"
+		  << "; Yamato's Judgement Cut (animation event PIE.$judge) fires a Trick Up sword at the lock-on target and dashes you to where it hits.\n"
+		  << "; Turn off the $judge line of the Yamato JudgeCut ini, or the old sword fires as well.\n"
+		  << "Enabled=" << b(v.judgeCut) << "\n"
+		  << "; false: without a lock-on the sword flies straight ahead and you dash to where it sticks\n"
+		  << "RequireLockOn=" << b(v.judgeRequireLockOn) << "\n"
+		  << "; true: no magicka cost\n"
+		  << "FreeCost=" << b(v.judgeFree) << "\n"
+		  << "; true: after arriving keep following a target that was launched upward (Air Lock), for FollowTime seconds\n"
+		  << "FollowTarget=" << b(v.judgeFollow) << "\n"
+		  << "FollowTime=" << v.judgeFollowTime << "\n\n"
 		  << "[Input]\n"
 		  << "; key codes: keyboard = DX scan code (G = 34), mouse = 256+, gamepad = 266+ (X = 278). The menu page (Inputs) can capture keys.\n"
 		  << "FireKey=" << v.fireKey << "\n"

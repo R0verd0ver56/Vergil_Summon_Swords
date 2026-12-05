@@ -218,6 +218,7 @@ namespace Swords
 			std::size_t                      fired = 0;
 			bool                             weapon = false;
 			bool                             firing = false;
+			bool                             judge = false;  // Judgement Cut: carries the Trick Up flag without the player holding a modifier
 			float                            maxFacingError = 0.0f;  // diagnostics: engine rotation vs the aim (deg)
 			// Heavy Rain
 			RE::NiPoint3                     rainCentre;
@@ -275,9 +276,16 @@ namespace Swords
 			float               speed;
 			double              startedAt;
 			bool                toPlayer;  // Trick Grab: the destination follows the player
+			// Judgement Cut: keep following the actor (destination = its position + offset) until followUntil
+			RE::ActorHandle     follow;
+			RE::NiPoint3        followOffset;
+			double              followUntil = 0.0;
 		};
 		std::vector<Move> g_moves;
 		double            g_trickFxStart = -1.0;  // Trick Up: player alpha / shader / invisibility on since (< 0: off)
+		bool              g_trickJudge = false;   // the trick sword in flight came from a Judgement Cut (no modifier held, maybe free)
+		bool              g_judgeAddedFlag = false;  // we added the Trick Up flag for a Judgement Cut volley (and remove it when it fires)
+		double            g_judgeLast = -10.0;    // debounce
 
 		struct TrackedProjectile
 		{
@@ -796,6 +804,10 @@ namespace Swords
 				if (a_volley.kind == Kind::Mirage && up != grab) {
 					a_volley.trick = up ? Trick::kUp : Trick::kGrab;
 				}
+				if (a_volley.judge && g_judgeAddedFlag && g_forms.trickUpFlag) {
+					player->RemoveSpell(g_forms.trickUpFlag);  // only needed for the line above
+					g_judgeAddedFlag = false;
+				}
 				const bool rain = a_volley.kind == Kind::HeavyRain;
 				a_volley.weapon = false;
 				auto swords = LiveSwords(a_volley);
@@ -875,6 +887,7 @@ namespace Swords
 					FireSword(sword.get(), player, at.get(), a_volley.weapon, i < kMaxShotSounds, spell ? spell : g_forms.spell);
 					if (a_volley.trick != Trick::kNone) {
 						g_trick = { a_volley.trick, g_time, pos, std::nullopt };
+						g_trickJudge = a_volley.judge;
 						REX::INFO("swords: Trick {} sword fired", a_volley.trick == Trick::kUp ? "Up" : "Grab");
 					}
 				}
@@ -892,8 +905,11 @@ namespace Swords
 			return flag && RE::PlayerCharacter::GetSingleton()->HasSpell(flag);
 		}
 
-		void PayTrick()
+		void PayTrick(bool a_judge = false)
 		{
+			if (a_judge && Settings::Get().judgeFree) {
+				return;
+			}
 			auto* player = RE::PlayerCharacter::GetSingleton();
 			static_cast<RE::ActorValueOwner*>(player)->DamageActorValue(RE::ActorValue::kMagicka,
 				player->GetActorValueMax(RE::ActorValue::kMagicka) * kTrickCost);
@@ -926,7 +942,7 @@ namespace Swords
 		}
 
 		// dash to a_to: sound, half transparent, shader, invisibility
-		void TrickUp(const RE::NiPoint3& a_to, std::string_view a_what)
+		void TrickUp(const RE::NiPoint3& a_to, std::string_view a_what, bool a_judge = false)
 		{
 			auto* player = RE::PlayerCharacter::GetSingleton();
 			PlaySound(g_forms.trickUpSound, player);
@@ -940,11 +956,11 @@ namespace Swords
 			g_trickFxStart = g_time;
 			REX::INFO("swords: Trick Up to {} ({:.0f} away)", a_what, a_to.GetDistance(player->GetPosition()));
 			StartMove(player, a_to, kTrickUpSpeed, false);
-			PayTrick();
+			PayTrick(a_judge);
 		}
 
 		// Trick Up at an actor: stop in front of it, not inside it
-		void TrickUpToActor(RE::Actor* a_target)
+		void TrickUpToActor(RE::Actor* a_target, bool a_judge = false)
 		{
 			const auto   from = RE::PlayerCharacter::GetSingleton()->GetPosition();
 			auto         to = a_target->GetPosition();
@@ -955,7 +971,20 @@ namespace Swords
 			if (len > 1.0f) {
 				to -= d * (std::min(radius + kTrickStandOff, len) / len);
 			}
-			TrickUp(to, a_target->GetName());
+			TrickUp(to, a_target->GetName(), a_judge);
+			if (a_judge) {
+				const auto v = Settings::Get();
+				if (v.judgeFollow && v.judgeFollowTime > 0.0f) {
+					auto* player = RE::PlayerCharacter::GetSingleton();
+					for (auto& m : g_moves) {
+						if (m.who.native_handle() == player->GetHandle().native_handle()) {
+							m.follow = a_target->GetHandle();
+							m.followOffset = to - a_target->GetPosition();
+							m.followUntil = std::min(g_time + static_cast<double>(v.judgeFollowTime), m.startedAt + kTrickMaxMove);
+						}
+					}
+				}
+			}
 		}
 
 		// pull the target in front of the player: VFX, sound, optional forced stagger (the normal stagger is the sword spell's trick effect)
@@ -984,15 +1013,17 @@ namespace Swords
 		void ResolveTrick(RE::Actor* a_target, const RE::NiPoint3& a_at, const RE::NiPoint3& a_origin)
 		{
 			const auto kind = g_trick.kind;
+			const bool judge = g_trickJudge;  // Judgement Cut: no modifier to check
 			g_trick = {};
-			if (!TrickFlagHeld(kind)) {
+			g_trickJudge = false;
+			if (!judge && !TrickFlagHeld(kind)) {
 				REX::INFO("swords: Trick {} cancelled (modifier released)", kind == Trick::kUp ? "Up" : "Grab");
 			} else if (a_target) {
-				kind == Trick::kUp ? TrickUpToActor(a_target) : TrickGrab(a_target);
+				kind == Trick::kUp ? TrickUpToActor(a_target, judge) : TrickGrab(a_target);
 			} else if (kind == Trick::kUp) {
 				auto dir = a_at - a_origin;
 				dir.Unitize();
-				TrickUp(a_at - dir * kTrickStandOff, "the sword");
+				TrickUp(a_at - dir * kTrickStandOff, "the sword", judge);
 			}  // Trick Grab into the world: nothing
 		}
 
@@ -1034,13 +1065,21 @@ namespace Swords
 				if (!ref || !ref->Is3DLoaded()) {
 					return true;
 				}
-				const auto  to = a_m.toPlayer ? PlayerFront() : a_m.to;
+				auto        to = a_m.toPlayer ? PlayerFront() : a_m.to;
+				bool        following = false;
+				if (a_m.followUntil > g_time) {
+					if (auto followed = a_m.follow.get()) {
+						to = followed->GetPosition() + a_m.followOffset;  // an actor launched upward (Air Lock): go up with it
+						following = true;
+					}
+				}
 				auto        pos = ref->GetPosition();
 				const auto  d = to - pos;
 				const float dist = d.Length();
 				const float step = a_m.speed * static_cast<float>(g_dt);
-				const bool  done = dist <= step || g_time - a_m.startedAt >= kTrickMaxMove;
-				pos = done ? to : pos + d * (step / dist);
+				const bool  arrived = dist <= step;
+				const bool  done = (arrived && !following) || g_time - a_m.startedAt >= kTrickMaxMove;
+				pos = (done || arrived) ? to : pos + d * (step / dist);
 				if (auto* actor = ref->As<RE::Actor>()) {
 					actor->SetPosition(pos, true);
 				} else {
@@ -1808,6 +1847,11 @@ namespace Swords
 		g_nextSweep = 0.0;
 		g_attachedModels.clear();
 		g_trick = {};
+		g_trickJudge = false;
+		if (g_judgeAddedFlag && g_forms.trickUpFlag) {
+			RE::PlayerCharacter::GetSingleton()->RemoveSpell(g_forms.trickUpFlag);  // saved between a Judgement Cut and its sword firing
+		}
+		g_judgeAddedFlag = false;
 		g_moves.clear();
 		if (g_forms.trickInvis && RE::PlayerCharacter::GetSingleton()->HasSpell(g_forms.trickInvis)) {
 			EndTrickFx();  // saved during a Trick Up dash
@@ -1927,6 +1971,51 @@ namespace Swords
 		static_cast<RE::ActorValueOwner*>(player)->DamageActorValue(RE::ActorValue::kMagicka, Settings::Get().stormBladesCost);
 		PlaySound(g_forms.stormSound, player);
 		g_storms.push_back({ target->CreateRefHandle(), g_time + kStormVfxDelay, g_time + kStormVfxDelay + kStormHitTime });
+		return true;
+	}
+
+	bool JudgeCut()
+	{
+		const auto v = Settings::Get();
+		auto*      player = RE::PlayerCharacter::GetSingleton();
+		if (!v.judgeCut || !g_forms.ok || !g_forms.trickUpFlag || !player || !player->Is3DLoaded() || player->IsDead()) {
+			return false;
+		}
+		if (v.judgeRequireLockOn && !TDM::IsLockedOn()) {
+			return false;
+		}
+		if (g_judgeLast >= 0.0 && g_time - g_judgeLast < 0.5) {
+			return false;  // one Judgement Cut sends the event once; this guards against a repeated one
+		}
+		auto*       av = static_cast<RE::ActorValueOwner*>(player);
+		const float before = av->GetActorValue(RE::ActorValue::kMagicka);
+		if (!v.judgeFree && before < v.mirageBladeCost) {
+			return false;
+		}
+		const bool added = !player->HasSpell(g_forms.trickUpFlag);
+		if (added) {
+			player->AddSpell(g_forms.trickUpFlag);  // FireVolley turns a Mirage sword fired under this flag into a Trick Up sword
+		}
+		const auto before_count = g_volleys.size();
+		Spawn(Kind::Mirage);
+		if (g_volleys.size() != before_count + 1) {
+			if (added) {
+				player->RemoveSpell(g_forms.trickUpFlag);
+			}
+			return false;
+		}
+		g_judgeAddedFlag = added;
+		g_judgeLast = g_time;
+		auto& volley = g_volleys.back();
+		volley.judge = true;
+		volley.fireAt = g_time + 0.2;  // as Release() does for a Mirage sword; not Release() itself, that fires every hovering volley
+		volley.spawnAt = -1.0;
+		if (v.judgeFree) {
+			if (const float after = av->GetActorValue(RE::ActorValue::kMagicka); after < before) {
+				av->RestoreActorValue(RE::ActorValue::kMagicka, before - after);  // Spawn paid the sword
+			}
+		}
+		REX::INFO("swords: Judgement Cut -> Trick Up sword ({}lock-on)", TDM::IsLockedOn() ? "" : "no ");
 		return true;
 	}
 
