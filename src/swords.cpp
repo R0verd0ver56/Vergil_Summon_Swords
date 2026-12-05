@@ -325,6 +325,21 @@ namespace Swords
 		};
 		std::mutex       g_hitLock;
 		std::vector<Hit> g_hits;
+		struct CloneHit  // the doppelganger clone's Judgement Cut sword (ChaosYamato 0xDCB, cast by the clone) hit an actor
+		{
+			RE::ObjectRefHandle target;
+			RE::ObjectRefHandle cause;
+		};
+		std::vector<CloneHit> g_cloneHits;  // guarded by g_hitLock, like g_hits
+		double                g_cloneLast = -10.0;
+		RE::SpellItem* JudgeSpell()  // zzSSJudgeCut: the sword the clone casts on Judgement Cut
+		{
+			static RE::SpellItem* spell = nullptr;
+			if (!spell) {
+				spell = RE::TESDataHandler::GetSingleton()->LookupForm<RE::SpellItem>(0xDCB, "ChaosYamato.esp");
+			}
+			return spell;
+		}
 		struct Push  // Heavy Rain lock-on hit: launch the target a moment later
 		{
 			RE::ObjectRefHandle target;
@@ -1330,6 +1345,15 @@ namespace Swords
 
 			RE::BSEventNotifyControl ProcessEvent(const RE::TESHitEvent* a_event, RE::BSTEventSource<RE::TESHitEvent>*) override
 			{
+				// the clone's Judgement Cut sword (not the player's): queued for ProcessCloneHits
+				if (a_event && a_event->target && a_event->target->Is(RE::FormType::ActorCharacter) && a_event->cause &&
+					a_event->cause.get() != RE::PlayerCharacter::GetSingleton()) {
+					if (const auto* spell = JudgeSpell(); spell && spell->GetFormID() == a_event->source) {
+						std::scoped_lock lock(g_hitLock);
+						g_cloneHits.push_back({ a_event->target->GetHandle(), a_event->cause->GetHandle() });
+					}
+					return RE::BSEventNotifyControl::kContinue;
+				}
 				if (!a_event || !a_event->target || !a_event->target->Is(RE::FormType::ActorCharacter) ||
 					a_event->cause.get() != RE::PlayerCharacter::GetSingleton()) {
 					return RE::BSEventNotifyControl::kContinue;
@@ -1342,6 +1366,56 @@ namespace Swords
 				return RE::BSEventNotifyControl::kContinue;
 			}
 		};
+
+		// the doppelganger clone's Judgement Cut sword hit an enemy: dash the clone to the far side of it (Bono's CloneTrick),
+		// the sword's own zzblowup2 effect launches the enemy
+		void ProcessCloneHits()
+		{
+			std::vector<CloneHit> hits;
+			{
+				std::scoped_lock lock(g_hitLock);
+				hits.swap(g_cloneHits);
+			}
+			if (hits.empty()) {
+				return;
+			}
+			const auto v = Settings::Get();
+			auto*      player = RE::PlayerCharacter::GetSingleton();
+			for (const auto& h : hits) {
+				auto  targetRef = h.target.get();
+				auto  cloneRef = h.cause.get();
+				auto* target = targetRef ? targetRef->As<RE::Actor>() : nullptr;
+				auto* clone = cloneRef ? cloneRef->As<RE::Actor>() : nullptr;
+				if (!v.judgeCut || !v.judgeCloneTrick || !target || !clone || clone == player || target == player || clone->IsDead()) {
+					continue;
+				}
+				if (g_time - g_cloneLast < 0.3) {
+					continue;  // the spell's two effects send one hit event each
+				}
+				g_cloneLast = g_time;
+				const auto   t = target->GetPosition();
+				const auto   p = player->GetPosition();
+				RE::NiPoint3 d(t.x - p.x, t.y - p.y, 0.0f);
+				float        len = d.Length();
+				if (len < 1.0f) {
+					const float z = player->GetAngle().z;
+					d = RE::NiPoint3(std::sin(z), std::cos(z), 0.0f);
+					len = 1.0f;
+				}
+				const auto dest = t + d * (v.judgeCloneSide / len);  // behind the enemy, opposite the player
+				StartMove(clone, dest, kTrickUpSpeed, false);
+				if (v.judgeFollow && v.judgeFollowTime > 0.0f) {
+					for (auto& m : g_moves) {
+						if (m.who.native_handle() == clone->GetHandle().native_handle()) {
+							m.follow = target->GetHandle();
+							m.followOffset = dest - t;
+							m.followUntil = std::min(g_time + static_cast<double>(v.judgeFollowTime), m.startedAt + kTrickMaxMove);
+						}
+					}
+				}
+				REX::INFO("swords: Judgement Cut clone dashes to {} ({:.0f} behind it)", target->GetName(), v.judgeCloneSide);
+			}
+		}
 
 		void ProcessHits()
 		{
@@ -1703,6 +1777,7 @@ namespace Swords
 			g_time += g_dt;
 			UpdateProjectiles();
 			ProcessHits();
+			ProcessCloneHits();
 			UpdatePushes();
 			UpdateAttachedSwords();
 			UpdateAttachedModels();
