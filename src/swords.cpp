@@ -1019,6 +1019,17 @@ namespace Swords
 			if (!judge && !TrickFlagHeld(kind)) {
 				REX::INFO("swords: Trick {} cancelled (modifier released)", kind == Trick::kUp ? "Up" : "Grab");
 			} else if (a_target) {
+				if (judge && kind == Trick::kUp && Settings::Get().judgeLaunch) {
+					// Bono's 1.6 sword carried zzblowup2 (the launch Air Lock lifts); ours doesn't: cast Blowup2 Aim (ChaosYamato 0xE66, which picks
+					// the TDM lock-on target, else the nearest hostile) at the hit actor
+					static RE::SpellItem* blowup2 = RE::TESDataHandler::GetSingleton()->LookupForm<RE::SpellItem>(0xE66, "ChaosYamato.esp");
+					auto*                 player = RE::PlayerCharacter::GetSingleton();
+					if (auto* caster = player->GetMagicCaster(RE::MagicSystem::CastingSource::kInstant); caster && blowup2) {
+						caster->CastSpellImmediate(blowup2, false, a_target, 1.0f, false, 0.0f, player);
+					} else {
+						REX::WARN("swords: Judgement Cut launch: ChaosYamato.esp Blowup2 Aim (0xE66) not found");
+					}
+				}
 				kind == Trick::kUp ? TrickUpToActor(a_target, judge) : TrickGrab(a_target);
 			} else if (kind == Trick::kUp) {
 				auto dir = a_at - a_origin;

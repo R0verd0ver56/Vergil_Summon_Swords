@@ -87,6 +87,7 @@ namespace Settings
 		bool  judgeCut = true;
 		bool  judgeRequireLockOn = false;  // false: without a lock-on the sword flies straight ahead (to where it sticks)
 		bool  judgeFree = true;            // no magicka cost for the sword and the dash
+		bool  judgeLaunch = true;          // the hit casts ChaosYamato's Blowup2 (launch / Air Lock lift) on the target, like Bono's sword did
 		bool  judgeFollow = true;          // after arriving, keep following a target the swords launched upward (Air Lock)
 		float judgeFollowTime = 0.8f;      // seconds
 

@@ -240,6 +240,7 @@ namespace Settings
 		flag("Enabled", v.judgeCut);
 		flag("RequireLockOn", v.judgeRequireLockOn);
 		flag("FreeCost", v.judgeFree);
+		flag("LaunchTarget", v.judgeLaunch);
 		flag("FollowTarget", v.judgeFollow);
 		num("FollowTime", v.judgeFollowTime);
 
@@ -310,6 +311,8 @@ namespace Settings
 		  << "RequireLockOn=" << b(v.judgeRequireLockOn) << "\n"
 		  << "; true: no magicka cost\n"
 		  << "FreeCost=" << b(v.judgeFree) << "\n"
+		  << "; true: the hit casts ChaosYamato.esp's Blowup2 (launch, Air Lock lift) on the target, as Bono's 1.6 sword did\n"
+		  << "LaunchTarget=" << b(v.judgeLaunch) << "\n"
 		  << "; true: after arriving keep following a target that was launched upward (Air Lock), for FollowTime seconds\n"
 		  << "FollowTarget=" << b(v.judgeFollow) << "\n"
 		  << "FollowTime=" << v.judgeFollowTime << "\n\n"
