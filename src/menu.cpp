@@ -95,6 +95,7 @@ namespace Menu
 				"Yamato's Judgement Cut (animation event PIE.$judge) fires a Trick Up sword at the lock-on target and dashes you to where it hits.\nTurn off the $judge line of the Yamato JudgeCut ini, or the old sword fires as well.");
 			Check("Require lock-on", s_edit.judgeRequireLockOn, "Off: without a lock-on the sword flies straight ahead and you dash to where it sticks.");
 			Check("No magicka cost", s_edit.judgeFree, "The sword and the dash cost nothing.");
+			Check("Debug: show animation events on screen", s_edit.judgeDebug, "Shows (and logs) the PIE animation events the player's animations send, and why a Judgement Cut did not fire.");
 			Check("Dash the doppelganger clone too", s_edit.judgeCloneTrick, "The clone's Judgement Cut sword (cast by Bono's Doppelganger) also dashes the clone to the enemy.");
 			Slider("Clone side distance", s_edit.judgeCloneSide, 0.0f, 400.0f, "%.0f", "The clone arrives this far behind the enemy, opposite the player, so you surround it. 0 = on the enemy.");
 			Check("Launch the target (Blowup2)", s_edit.judgeLaunch, "The hit casts ChaosYamato's Blowup2 on the target (launch / Air Lock lift), as Bono's 1.6 sword did.");

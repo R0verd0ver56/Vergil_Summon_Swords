@@ -240,6 +240,7 @@ namespace Settings
 		flag("Enabled", v.judgeCut);
 		flag("RequireLockOn", v.judgeRequireLockOn);
 		flag("FreeCost", v.judgeFree);
+		flag("Debug", v.judgeDebug);
 		flag("CloneTrick", v.judgeCloneTrick);
 		num("CloneSideDistance", v.judgeCloneSide);
 		flag("LaunchTarget", v.judgeLaunch);
@@ -313,6 +314,8 @@ namespace Settings
 		  << "RequireLockOn=" << b(v.judgeRequireLockOn) << "\n"
 		  << "; true: no magicka cost\n"
 		  << "FreeCost=" << b(v.judgeFree) << "\n"
+		  << "; true: log and show on screen the player's PIE animation events, to find out what the Judgement Cut animation sends\n"
+		  << "Debug=" << b(v.judgeDebug) << "\n"
 		  << "; true: the doppelganger clone's Judgement Cut sword also dashes the clone, to CloneSideDistance behind the enemy (opposite the player)\n"
 		  << "CloneTrick=" << b(v.judgeCloneTrick) << "\n"
 		  << "CloneSideDistance=" << v.judgeCloneSide << "\n"

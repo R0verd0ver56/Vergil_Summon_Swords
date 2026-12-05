@@ -3,6 +3,7 @@
 
 #include "swords.h"
 
+#include "judge.h"
 #include "settings.h"
 #include "tdm.h"
 
@@ -286,6 +287,7 @@ namespace Swords
 		bool              g_trickJudge = false;   // the trick sword in flight came from a Judgement Cut (no modifier held, maybe free)
 		bool              g_judgeAddedFlag = false;  // we added the Trick Up flag for a Judgement Cut volley (and remove it when it fires)
 		double            g_judgeLast = -10.0;    // debounce
+		double            g_nextJudgeSink = 0.0;
 
 		struct TrackedProjectile
 		{
@@ -1775,6 +1777,10 @@ namespace Swords
 			}
 			g_dt = std::min(dt, 0.1);
 			g_time += g_dt;
+			if (g_time >= g_nextJudgeSink) {
+				g_nextJudgeSink = g_time + 3.0;
+				Judge::Register(true);  // the player's animation graph can be recreated; adding the same sink again is harmless
+			}
 			UpdateProjectiles();
 			ProcessHits();
 			ProcessCloneHits();
@@ -2065,9 +2071,12 @@ namespace Swords
 		const auto v = Settings::Get();
 		auto*      player = RE::PlayerCharacter::GetSingleton();
 		if (!v.judgeCut || !g_forms.ok || !g_forms.trickUpFlag || !player || !player->Is3DLoaded() || player->IsDead()) {
+			REX::INFO("swords: Judgement Cut not fired: {}", !v.judgeCut ? "disabled in the INI" : !g_forms.ok ? "sword forms missing" :
+				!g_forms.trickUpFlag ? "Trick Up flag form missing" : "player not ready or dead");
 			return false;
 		}
 		if (v.judgeRequireLockOn && !TDM::IsLockedOn()) {
+			REX::INFO("swords: Judgement Cut not fired: RequireLockOn and no lock-on");
 			return false;
 		}
 		if (g_judgeLast >= 0.0 && g_time - g_judgeLast < 0.5) {
@@ -2076,6 +2085,7 @@ namespace Swords
 		auto*       av = static_cast<RE::ActorValueOwner*>(player);
 		const float before = av->GetActorValue(RE::ActorValue::kMagicka);
 		if (!v.judgeFree && before < v.mirageBladeCost) {
+			REX::INFO("swords: Judgement Cut not fired: not enough magicka");
 			return false;
 		}
 		const bool added = !player->HasSpell(g_forms.trickUpFlag);
@@ -2088,6 +2098,7 @@ namespace Swords
 			if (added) {
 				player->RemoveSpell(g_forms.trickUpFlag);
 			}
+			REX::INFO("swords: Judgement Cut not fired: no sword could be spawned");
 			return false;
 		}
 		g_judgeAddedFlag = added;
