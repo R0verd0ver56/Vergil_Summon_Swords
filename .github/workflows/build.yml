@@ -3,7 +3,7 @@ name: Build SummonedSwords.dll
 on:
   workflow_dispatch:
   push:
-    branches: [judgecut-trick]
+    branches: [Bono-Edits]
 
 jobs:
   build:
