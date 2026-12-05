@@ -1,0 +1,27 @@
+name: Build SummonedSwords.dll
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [judgecut-trick]
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: xmake-io/github-action-setup-xmake@v1
+        with:
+          xmake-version: latest
+      - name: Configure
+        run: xmake f -m releasedbg -y
+      - name: Build
+        run: xmake -y
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SummonedSwords-dll
+          path: |
+            build/windows/x64/releasedbg/SummonedSwords.dll
+            build/windows/x64/releasedbg/SummonedSwords.pdb
